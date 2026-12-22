@@ -1,0 +1,263 @@
+# ฉบับนี้ตั้งใจให้ผิด 4 จุด สำหรับแล็บตรวจสัญญาด้วย linter
+openapi: 3.1.0
+info:
+  title: Tea Shop API
+  version: 1.0.0
+  description: |
+    สัญญาของร้านชานมที่ใช้ในวิชา Web Service สัปดาห์ที่ 3
+    สั่งชานม ดูออเดอร์ แก้ออเดอร์ และยกเลิกออเดอร์
+  contact:
+    name: Web Service (CPSU, Silpakorn University)
+    url: https://plearnjai.com/wsms269/
+servers:
+  - url: https://api.shop.example
+    description: ร้านจริง
+  - url: http://localhost:8080
+    description: เครื่องของเราเองตอนทำแล็บ
+tags:
+  - name: orders
+    description: ออเดอร์ชานม
+
+paths:
+  /orders:
+    post:
+      operationId: createOrder
+      summary: สร้างออเดอร์ใหม่
+      description: ส่งเลขเมนู จำนวนแก้ว และระดับความหวาน ร้านตอบกลับด้วยออเดอร์ที่สร้างแล้ว
+      tags: [orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrder'
+            example:
+              drink_id: 42
+              qty: 2
+              sweetness: less
+      responses:
+        '201':
+          description: สร้างออเดอร์แล้ว
+          headers:
+            Location:
+              description: ที่อยู่ของออเดอร์ใหม่
+              schema:
+                type: string
+              example: /orders/1025
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          description: คำขออ่านไม่ออก
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Problem'
+        '422':
+          $ref: '#/components/responses/InvalidInput'
+
+  /getOrders:
+    get:
+      operationId: listOrders
+      summary: ดูออเดอร์ทั้งหมด
+      description: รายการออเดอร์ทั้งหมดของร้าน
+      tags: [orders]
+      responses:
+        '200':
+          description: รายการออเดอร์
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Order'
+
+  /orders/{id}:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    get:
+      operationId: getOrder
+      summary: ขอดูออเดอร์
+      description: ดูรายละเอียดและสถานะของออเดอร์หนึ่งรายการ
+      tags: [orders]
+      responses:
+        '200':
+          description: พบออเดอร์
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Oder'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    patch:
+      summary: แก้ออเดอร์
+      description: แก้จำนวนแก้วหรือระดับความหวาน ทำได้เฉพาะออเดอร์ที่ยังรอคิว (pending)
+      tags: [orders]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderPatch'
+            example:
+              sweetness: normal
+      responses:
+        '200':
+          description: แก้ออเดอร์แล้ว
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/InvalidInput'
+
+  /orders/{id}/cancellation:
+    parameters:
+      - $ref: '#/components/parameters/OrderId'
+    post:
+      operationId: cancelOrder
+      summary: ยกเลิกออเดอร์
+      description: ยกเลิกได้เมื่อออเดอร์อยู่ในสถานะ pending หรือ preparing เท่านั้น
+      tags: [orders]
+      responses:
+        '201':
+          description: ยกเลิกแล้ว ออเดอร์มีสถานะ cancelled
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+components:
+  parameters:
+    OrderId:
+      name: id
+      in: path
+      required: true
+      description: เลขออเดอร์
+      schema:
+        type: integer
+        minimum: 1
+      example: 1025
+
+  schemas:
+    NewOrder:
+      type: object
+      required: [drink_id, qty]
+      properties:
+        drink_id:
+          type: integer
+          minimum: 1
+          description: เลขเมนู
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 20
+          description: จำนวนแก้ว
+        sweetness:
+          $ref: '#/components/schemas/Sweetness'
+
+    OrderPatch:
+      type: object
+      minProperties: 1
+      properties:
+        qty:
+          type: integer
+          minimum: 1
+          maximum: 20
+        sweetness:
+          $ref: '#/components/schemas/Sweetness'
+
+    Order:
+      type: object
+      required: [id, drink_id, qty, sweetness, status]
+      properties:
+        id:
+          type: integer
+          description: เลขออเดอร์
+        drink_id:
+          type: integer
+        qty:
+          type: integer
+        sweetness:
+          $ref: '#/components/schemas/Sweetness'
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+      examples:
+        - id: 1025
+          drink_id: 42
+          qty: 2
+          sweetness: less
+          status: pending
+
+    Sweetness:
+      type: string
+      enum: [less, normal]
+      default: normal
+      description: ระดับความหวาน
+
+    OrderStatus:
+      type: string
+      enum: [pending, preparing, ready, delivered, cancelled]
+      description: |
+        pending รอคิว · preparing กำลังชง · ready รอไรเดอร์ ·
+        delivered ส่งถึงแล้ว · cancelled ยกเลิกแล้ว
+
+    Problem:
+      type: object
+      description: รูปแบบข้อผิดพลาดตาม RFC 9457
+      properties:
+        type:
+          type: string
+          format: uri-reference
+        title:
+          type: string
+        status:
+          type: integer
+        detail:
+          type: string
+        instance:
+          type: string
+          format: uri-reference
+
+  responses:
+    NotFound:
+      description: ไม่พบออเดอร์
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://api.shop.example/problems/order-not-found
+            title: ไม่พบออเดอร์
+            status: 404
+    Conflict:
+      description: ทำไม่ได้ในสถานะปัจจุบันของออเดอร์
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://api.shop.example/problems/order-state
+            title: ทำไม่ได้ในสถานะนี้
+            status: 409
+            detail: ออเดอร์ 1025 อยู่ในสถานะ ready แล้ว
+    InvalidInput:
+      description: ค่าที่ส่งมาผิดกติกา
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/Problem'
+          example:
+            type: https://api.shop.example/problems/invalid-quantity
+            title: จำนวนแก้วไม่ถูกต้อง
+            status: 422
+            detail: qty ต้องเป็นจำนวนเต็มตั้งแต่ 1 ถึง 20 แต่ได้รับ 0

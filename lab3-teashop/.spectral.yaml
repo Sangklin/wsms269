@@ -1,0 +1,26 @@
+# กฎตรวจสัญญาของทีมร้านชานม
+# ใช้กฎมาตรฐานของ OpenAPI ทั้งชุด แล้วเพิ่มกฎของทีมอีกสองข้อ
+extends: ["spectral:oas"]
+
+rules:
+  # กฎของทีม 1: ที่อยู่ต้องเป็นคำนาม ห้ามขึ้นต้นด้วยคำกริยา
+  team-paths-are-nouns:
+    description: ที่อยู่ควรเป็นคำนาม ไม่ใช่คำกริยา
+    message: "ที่อยู่ควรเป็นคำนาม ไม่ใช่คำกริยา: {{property}}"
+    severity: warn
+    given: $.paths
+    then:
+      field: "@key"
+      function: pattern
+      functionOptions:
+        notMatch: "^/(get|create|add|update|delete|remove|cancel|list)[A-Za-z]*"
+
+  # กฎของทีม 2: คำตอบ 4xx ต้องใช้ application/problem+json (RFC 9457)
+  team-errors-use-problem-json:
+    description: คำตอบ 4xx ควรใช้ application/problem+json
+    message: คำตอบ 4xx ควรใช้ application/problem+json
+    severity: warn
+    given: $.paths[*][*].responses[?(@property.match(/^4/))].content
+    then:
+      field: application/problem+json
+      function: truthy

@@ -1,0 +1,7 @@
+# ตั้งค่าเครื่องมือสร้างโค้ด Go จากสัญญา
+package: api
+generate:
+  std-http-server: true   # ใช้ net/http ของ Go เอง
+  strict-server: true     # คำตอบต้องตรงกับที่สัญญาประกาศ
+  models: true            # สร้างชนิดข้อมูลจาก schema
+output: api/api.gen.go
